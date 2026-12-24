@@ -1,0 +1,17 @@
+{
+  "name": "Universal Billing",
+  "short_name": "Billing",
+  "description": "GST billing, counter POS, stock ledger and double-entry books for Indian businesses. Online billing with a server-confirmed total on every sale.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f1e9",
+  "theme_color": "#12372a",
+  "icons": [
+    { "src": "/icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "/icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

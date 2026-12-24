@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Universal Billing">
+  <rect width="64" height="64" rx="16" fill="#12372a"/>
+  <path d="M20 13h24v38l-6-4-6 4-6-4-6 4V13Z" fill="#f4f1e9"/>
+  <path d="M25 22h14M25 29h14M25 36h8" stroke="#12372a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M20 45h24v6l-6-4-6 4-6-4-6 4v-6Z" fill="#d9f27a"/>
+</svg>
