@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { branches } from "@/db/schema";
+import { branches, memberships, roles, tenants } from "@/db/schema";
 import { getActor } from "@/lib/server/context";
-import { navFor } from "@/lib/nav";
+import { navFor, quickCreateFor } from "@/lib/nav";
 import { PLANS } from "@/lib/features";
 import AppShell from "@/components/AppShell";
 
@@ -47,21 +47,39 @@ export default async function TenantLayout({
   }
 
   const actor = result.actor;
-  const branchRows = await db
-    .select({ id: branches.id, name: branches.name })
-    .from(branches)
-    .where(and(eq(branches.tenantId, actor.tenantId), eq(branches.status, "active")))
-    .orderBy(asc(branches.createdAt));
+  const [branchRows, memberRows] = await Promise.all([
+    db
+      .select({ id: branches.id, name: branches.name })
+      .from(branches)
+      .where(and(eq(branches.tenantId, actor.tenantId), eq(branches.status, "active")))
+      .orderBy(asc(branches.createdAt)),
+    db
+      .select({ slug: tenants.slug, name: tenants.name, roleName: roles.name })
+      .from(memberships)
+      .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
+      .innerJoin(roles, eq(roles.id, memberships.roleId))
+      .where(and(eq(memberships.userId, actor.userId), eq(memberships.status, "active")))
+      .orderBy(asc(tenants.name)),
+  ]);
+
   const plan = actor.planCode in PLANS ? PLANS[actor.planCode as keyof typeof PLANS] : PLANS.starter;
 
   return (
     <AppShell
-      tenant={{ name: actor.tenantName, slug: actor.tenantSlug, planName: plan.name, roleName: actor.roleName }}
+      tenant={{
+        name: actor.tenantName,
+        slug: actor.tenantSlug,
+        planName: plan.name,
+        roleName: actor.roleName,
+        template: actor.template,
+      }}
       user={{ name: actor.userName, email: actor.userEmail }}
       branch={{ id: actor.branchId, name: actor.branchName }}
       branches={branchRows}
+      businesses={memberRows}
       businessDate={actor.businessDate}
       nav={navFor(actor, tenantSlug)}
+      quickCreate={quickCreateFor(actor, tenantSlug)}
     >
       {children}
     </AppShell>

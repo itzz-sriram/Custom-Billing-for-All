@@ -107,6 +107,14 @@ export default function PosClient({
   const [customerId, setCustomerId] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [favIds, setFavIds] = useState<string[]>([]);
+  const [customerList, setCustomerList] = useState<PosCustomer[]>(customers);
+  const [showQuickCustomer, setShowQuickCustomer] = useState(false);
+  const [qcName, setQcName] = useState("");
+  const [qcPhone, setQcPhone] = useState("");
+  const [qcBusy, setQcBusy] = useState(false);
+  const [qcError, setQcError] = useState<string | null>(null);
   const [showDiscount, setShowDiscount] = useState(false);
   const [discountKind, setDiscountKind] = useState<"none" | "percent" | "amount">("none");
   const [discountValue, setDiscountValue] = useState("");
@@ -125,8 +133,87 @@ export default function PosClient({
   const [finalizeGuard] = useState(createIdempotencyGuard);
 
   const variantById = useMemo(() => new Map(variants.map((v) => [v.id, v])), [variants]);
-  const categories = useMemo(() => ["All", ...Array.from(new Set(variants.map((v) => v.category)))], [variants]);
-  const customer = customers.find((c) => c.id === customerId) ?? null;
+  const categories = useMemo(
+    () => ["All", ...(favIds.length > 0 ? ["Favourites"] : []), ...Array.from(new Set(variants.map((v) => v.category)))],
+    [variants, favIds.length],
+  );
+  const customer = customerList.find((c) => c.id === customerId) ?? null;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const savedView = localStorage.getItem("ub_pos_view");
+        if (savedView === "list" || savedView === "grid") setViewMode(savedView);
+        const savedFavs = localStorage.getItem(`ub_pos_favs_${slug}`);
+        if (savedFavs) {
+          const parsed = JSON.parse(savedFavs);
+          if (Array.isArray(parsed)) setFavIds(parsed.filter((x): x is string => typeof x === "string"));
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [slug]);
+
+  function toggleFavItem(id: string) {
+    setFavIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem(`ub_pos_favs_${slug}`, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  function changeViewMode(mode: "grid" | "list") {
+    setViewMode(mode);
+    try {
+      localStorage.setItem("ub_pos_view", mode);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function submitQuickCustomer(e: React.FormEvent) {
+    e.preventDefault();
+    if (!qcName.trim()) {
+      setQcError("Enter a customer name.");
+      return;
+    }
+    setQcBusy(true);
+    setQcError(null);
+    try {
+      const created = await apiRequest<{ id: string; name: string; gstin?: string | null; stateCode?: string | null; creditLimit?: string }>(
+        "/api/v1/customers",
+        {
+          method: "POST",
+          tenantSlug: slug,
+          body: { name: qcName.trim(), phone: qcPhone.trim() || null },
+        },
+      );
+      const nextCust: PosCustomer = {
+        id: created.id,
+        name: created.name || qcName.trim(),
+        gstin: created.gstin ?? null,
+        stateCode: created.stateCode ?? null,
+        creditLimit: created.creditLimit ?? "0",
+      };
+      setCustomerList((prev) => [...prev, nextCust].sort((a, b) => a.name.localeCompare(b.name)));
+      setCustomerId(nextCust.id);
+      setCreditApproved(false);
+      setQcName("");
+      setQcPhone("");
+      setShowQuickCustomer(false);
+      setNotice(`Added customer "${nextCust.name}" and selected for this basket.`);
+    } catch (err) {
+      setQcError(errorMessage(err));
+    } finally {
+      setQcBusy(false);
+    }
+  }
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -162,7 +249,11 @@ export default function PosClient({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return variants.filter((v) => {
-      if (category !== "All" && v.category !== category) return false;
+      if (category === "Favourites") {
+        if (!favIds.includes(v.id)) return false;
+      } else if (category !== "All" && v.category !== category) {
+        return false;
+      }
       if (!q) return true;
       return (
         v.itemName.toLowerCase().includes(q) ||
@@ -170,7 +261,7 @@ export default function PosClient({
         (v.barcode ?? "").toLowerCase().includes(q)
       );
     });
-  }, [variants, search, category]);
+  }, [variants, search, category, favIds]);
 
   const cartCount = lines.reduce((acc, l) => acc.plus(DEC6.test(l.quantity) ? l.quantity : 0), D(0));
   const inCartQty = (variantId: string) => D(lines.find((l) => l.variantId === variantId)?.quantity ?? "0");
@@ -587,28 +678,101 @@ export default function PosClient({
                 </button>
               ) : null}
             </div>
-            <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Categories">
-              {categories.map((cat) => (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Categories">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={category === cat}
+                    onClick={() => setCategory(cat)}
+                    className={`rounded-full px-3 py-1 text-[0.76rem] font-semibold transition ${
+                      category === cat ? "bg-[var(--primary)] text-white" : "border border-[var(--border)] bg-[var(--surface)] text-ink-soft hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    {cat === "Favourites" ? "★ Favourites" : cat}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
                 <button
-                  key={cat}
                   type="button"
-                  role="tab"
-                  aria-selected={category === cat}
-                  onClick={() => setCategory(cat)}
-                  className={`rounded-full px-3 py-1 text-[0.76rem] font-semibold transition ${
-                    category === cat ? "bg-[var(--color-forest)] text-white" : "border border-[var(--color-line)] bg-white text-ink-soft hover:border-[#c9c0af]"
-                  }`}
+                  onClick={() => changeViewMode("grid")}
+                  aria-pressed={viewMode === "grid"}
+                  aria-label="Grid view"
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${viewMode === "grid" ? "bg-[var(--surface)] text-ink shadow-sm" : "text-ink-faint"}`}
                 >
-                  {cat}
+                  <Icon name="grid" className="h-3.5 w-3.5" />
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => changeViewMode("list")}
+                  aria-pressed={viewMode === "list"}
+                  aria-label="List view"
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${viewMode === "list" ? "bg-[var(--surface)] text-ink shadow-sm" : "text-ink-faint"}`}
+                >
+                  <Icon name="list" className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
           {tiles.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-[var(--color-line)] bg-white/60 px-6 py-10 text-center">
+            <div className="mt-4 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] px-6 py-10 text-center">
               <p className="font-display text-xl">Nothing matches “{search}”</p>
               <p className="mt-2 text-sm text-ink-faint">Try a different name or SKU, or add the item to the catalogue first.</p>
+            </div>
+          ) : viewMode === "list" ? (
+            <div className="card mt-4 overflow-hidden">
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th className="w-8" />
+                      <th>Item</th>
+                      <th className="text-right">Price</th>
+                      <th className="text-right">Stock</th>
+                      <th className="w-20" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tiles.map((v) => {
+                      const available = D(v.available);
+                      const inCart = lines.find((l) => l.variantId === v.id);
+                      const disabled = v.trackStock && available.lte(inCart ? D(inCart.quantity) : 0);
+                      const isFav = favIds.includes(v.id);
+                      return (
+                        <tr key={v.id}>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => toggleFavItem(v.id)}
+                              aria-label={isFav ? `Unpin ${v.itemName}` : `Pin ${v.itemName}`}
+                              className={`p-1 ${isFav ? "text-[var(--color-amber)]" : "text-ink-faint hover:text-ink"}`}
+                            >
+                              <Icon name="star" className="h-4 w-4" />
+                            </button>
+                          </td>
+                          <td>
+                            <span className="font-semibold text-ink">{v.itemName}{v.variantName && v.variantName !== "Default" ? ` · ${v.variantName}` : ""}</span>
+                            <span className="block text-[0.7rem] text-ink-faint">{v.sku} · {v.category} · {v.taxKind === "gst" ? v.taxName : "No GST"}</span>
+                          </td>
+                          <td className="num text-right font-semibold">{fmt(v.salePrice)}</td>
+                          <td className="text-right text-xs text-ink-faint">
+                            {!v.trackStock ? "Service" : available.lte(0) ? <span className="text-[var(--color-danger)] font-semibold">Out</span> : `${qtyText(available)} ${v.unitCode}`}
+                          </td>
+                          <td className="text-right">
+                            <button type="button" disabled={disabled} onClick={() => addVariant(v)} className="btn btn-primary btn-sm">
+                              {inCart ? `+1 (${formatQty(inCart.quantity)})` : "Add"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-4">
@@ -617,35 +781,49 @@ export default function PosClient({
                 const inCart = variantById.get(v.id)?.id ? lines.find((l) => l.variantId === v.id) : undefined;
                 const disabled = v.trackStock && available.lte(inCart ? D(inCart.quantity) : 0);
                 const low = v.trackStock && D(v.reorderLevel).gt(0) && available.lte(v.reorderLevel);
+                const isFav = favIds.includes(v.id);
                 return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => addVariant(v)}
-                    disabled={disabled}
-                    title={disabled ? "No sellable stock left in this branch" : `Add ${v.itemName}`}
-                    className="group flex flex-col rounded-2xl border border-[var(--color-line)] bg-white p-3 text-left shadow-[0_14px_28px_-24px_rgba(20,33,27,0.5)] transition hover:-translate-y-0.5 hover:border-[var(--color-forest)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0"
-                  >
-                    <div className="flex w-full items-start justify-between gap-2">
-                      <span className="text-[0.86rem] font-semibold leading-snug text-ink">{v.itemName}{v.variantName && v.variantName !== "Default" ? ` · ${v.variantName}` : ""}</span>
-                      {inCart ? <span className="chip chip-lime">{formatQty(inCart.quantity)}</span> : null}
-                    </div>
-                    <span className="mt-0.5 block text-[0.68rem] text-ink-faint">{v.sku} · {v.category}</span>
-                    <div className="mt-3 flex w-full items-end justify-between gap-2">
-                      <span className="num text-[1.02rem] font-semibold text-ink">{fmt(v.salePrice)}</span>
-                      <span className="text-right text-[0.66rem] leading-tight text-ink-faint">
-                        {v.taxKind === "gst" ? v.taxName : v.taxKind === "exempt" ? "Exempt" : v.taxKind === "nil" ? "Nil rated" : "Non-GST"}
-                        <br />{pricesIncludeTax ? "incl." : "plus tax"}
+                  <div key={v.id} className="relative flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() => addVariant(v)}
+                      disabled={disabled}
+                      title={disabled ? "No sellable stock left in this branch" : `Add ${v.itemName}`}
+                      className="group flex flex-1 flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left shadow-[var(--shadow-card)] transition hover:-translate-y-0.5 hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0"
+                    >
+                      <div className="flex w-full items-start justify-between gap-2 pr-6">
+                        <span className="text-[0.86rem] font-semibold leading-snug text-ink">{v.itemName}{v.variantName && v.variantName !== "Default" ? ` · ${v.variantName}` : ""}</span>
+                        {inCart ? <span className="chip chip-lime">{formatQty(inCart.quantity)}</span> : null}
+                      </div>
+                      <span className="mt-0.5 block text-[0.68rem] text-ink-faint">{v.sku} · {v.category}</span>
+                      <div className="mt-3 flex w-full items-end justify-between gap-2">
+                        <span className="num text-[1.02rem] font-semibold text-ink">{fmt(v.salePrice)}</span>
+                        <span className="text-right text-[0.66rem] leading-tight text-ink-faint">
+                          {v.taxKind === "gst" ? v.taxName : v.taxKind === "exempt" ? "Exempt" : v.taxKind === "nil" ? "Nil rated" : "Non-GST"}
+                          <br />{pricesIncludeTax ? "incl." : "plus tax"}
+                        </span>
+                      </div>
+                      <span className={`mt-2 block text-[0.68rem] ${disabled ? "font-semibold text-[var(--color-danger)]" : low ? "text-[var(--color-amber)]" : "text-ink-faint"}`}>
+                        {!v.trackStock
+                          ? v.itemType === "service" ? "Service · no stock" : "Stock not tracked"
+                          : available.lte(0)
+                            ? "Out of stock"
+                            : `${qtyText(available)} ${v.unitCode} sellable${low ? " · low" : ""}`}
                       </span>
-                    </div>
-                    <span className={`mt-2 block text-[0.68rem] ${disabled ? "font-semibold text-[var(--color-danger)]" : low ? "text-[var(--color-amber)]" : "text-ink-faint"}`}>
-                      {!v.trackStock
-                        ? v.itemType === "service" ? "Service · no stock" : "Stock not tracked"
-                        : available.lte(0)
-                          ? "Out of stock"
-                          : `${qtyText(available)} ${v.unitCode} sellable${low ? " · low" : ""}`}
-                    </span>
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavItem(v.id);
+                      }}
+                      aria-label={isFav ? `Unpin ${v.itemName}` : `Pin ${v.itemName}`}
+                      title={isFav ? "Remove from favourites" : "Pin to favourites"}
+                      className={`absolute right-2 top-2 rounded-lg p-1 transition ${isFav ? "text-[var(--color-amber)]" : "text-ink-faint opacity-50 hover:opacity-100"}`}
+                    >
+                      <Icon name="star" className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -850,16 +1028,49 @@ export default function PosClient({
                 </div>
 
                 <div className="mt-3">
-                  <label className="label" htmlFor="pos-customer">Customer</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="label mb-0" htmlFor="pos-customer">Customer</label>
+                    <button
+                      type="button"
+                      className="text-[0.7rem] font-semibold text-[var(--primary)] hover:underline"
+                      onClick={() => {
+                        setQcError(null);
+                        setShowQuickCustomer((v) => !v);
+                      }}
+                    >
+                      {showQuickCustomer ? "Cancel" : "+ Quick add"}
+                    </button>
+                  </div>
+                  {showQuickCustomer ? (
+                    <form onSubmit={submitQuickCustomer} className="mt-2 space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                      <input
+                        className="field field-sm"
+                        placeholder="Customer name *"
+                        value={qcName}
+                        onChange={(e) => setQcName(e.target.value)}
+                        required
+                      />
+                      <input
+                        className="field field-sm"
+                        placeholder="Phone (optional)"
+                        value={qcPhone}
+                        onChange={(e) => setQcPhone(e.target.value)}
+                      />
+                      {qcError ? <p className="text-xs text-[var(--color-danger)]">{qcError}</p> : null}
+                      <button type="submit" disabled={qcBusy} className="btn btn-primary btn-sm w-full">
+                        {qcBusy ? "Saving…" : "Save & select customer"}
+                      </button>
+                    </form>
+                  ) : null}
                   <select
                     id="pos-customer"
-                    className="field"
+                    className="field mt-1.5"
                     value={customerId}
                     onChange={(e) => { setCustomerId(e.target.value); setCreditApproved(false); }}
                     disabled={busy}
                   >
                     <option value="">Walk-in customer (must pay in full)</option>
-                    {customers.map((c) => (
+                    {customerList.map((c) => (
                       <option key={c.id} value={c.id}>{c.name}{c.gstin ? ` · ${c.gstin}` : ""}</option>
                     ))}
                   </select>
@@ -1034,7 +1245,7 @@ export default function PosClient({
                     <div>
                       <p className="text-sm font-semibold text-ink">{cart.label}</p>
                       <p className="text-[0.7rem] text-ink-faint">
-                        Held {new Date(cart.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · expires {new Date(cart.createdAt).getTime() + 8 * 3600 * 1000 > Date.now() ? "within 8 hours of holding" : "soon"}
+                        Held {new Date(cart.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })} · expires within 8 hours of holding
                       </p>
                     </div>
                     <div className="flex gap-2">
