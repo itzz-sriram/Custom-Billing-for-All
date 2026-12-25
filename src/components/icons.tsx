@@ -107,8 +107,6 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   chevron: <path d="m9 6 6 6-6 6" />,
-  chevronDown: <path d="m6 9 6 6 6-6" />,
-  chevronLeft: <path d="m15 6-6 6 6 6" />,
   alert: (
     <>
       <path d="M12 4 2.5 20h19L12 4Z" />
@@ -129,92 +127,6 @@ const PATHS: Record<string, ReactNode> = {
   ),
   arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
   dot: <circle cx="12" cy="12" r="3" />,
-  sun: (
-    <>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-3.93-7.07-1.41 1.41M6.34 17.66l-1.41 1.41" />
-    </>
-  ),
-  moon: <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />,
-  monitor: (
-    <>
-      <rect x="2" y="3" width="20" height="14" rx="2" />
-      <path d="M8 21h8M12 17v4" />
-    </>
-  ),
-  star: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6-4.4-4.3 6.1-.9L12 3Z" />,
-  sidebar: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M9 3v18" />
-    </>
-  ),
-  grid: (
-    <>
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </>
-  ),
-  list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
-  building: (
-    <>
-      <rect x="4" y="3" width="16" height="18" rx="2" />
-      <path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 21v-4h4v4" />
-    </>
-  ),
-  user: (
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20a8 8 0 0 1 16 0" />
-    </>
-  ),
-  sliders: (
-    <>
-      <path d="M4 6h16M4 12h16M4 18h16" />
-      <circle cx="8" cy="6" r="2" />
-      <circle cx="16" cy="12" r="2" />
-      <circle cx="10" cy="18" r="2" />
-    </>
-  ),
-  sparkles: (
-    <>
-      <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z" />
-      <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" />
-    </>
-  ),
-  refresh: (
-    <>
-      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-      <path d="M21 3v6h-6" />
-    </>
-  ),
-  download: (
-    <>
-      <path d="M12 3v12m0 0 4-4m-4 4-4-4" />
-      <path d="M4 19h16" />
-    </>
-  ),
-  keyboard: (
-    <>
-      <rect x="2" y="5" width="20" height="14" rx="2" />
-      <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8" />
-    </>
-  ),
-  eye: (
-    <>
-      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-      <circle cx="12" cy="12" r="3" />
-    </>
-  ),
-  eyeOff: (
-    <>
-      <path d="M3 3l18 18" />
-      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-      <path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 5.4-1.5" />
-    </>
-  ),
 };
 
 export function Icon({ name, className = "h-5 w-5" }: { name: string; className?: string }) {

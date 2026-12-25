@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       entityId: user.id,
       summary: "Signed in",
     });
-    return ok({ user, next: user.isPlatformAdmin ? "/platform" : "/select-business" });
+    return ok({ user, next: "/select-business" });
   });
 }
 

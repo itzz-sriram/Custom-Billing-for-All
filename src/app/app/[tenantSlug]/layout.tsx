@@ -5,10 +5,9 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { branches } from "@/db/schema";
 import { getActor } from "@/lib/server/context";
-import { can } from "@/lib/actor";
 import { navFor } from "@/lib/nav";
 import { PLANS } from "@/lib/features";
-import AppShell, { type QuickAction } from "@/components/AppShell";
+import AppShell from "@/components/AppShell";
 
 export const dynamic = "force-dynamic";
 
@@ -54,41 +53,6 @@ export default async function TenantLayout({
     .where(and(eq(branches.tenantId, actor.tenantId), eq(branches.status, "active")))
     .orderBy(asc(branches.createdAt));
   const plan = actor.planCode in PLANS ? PLANS[actor.planCode as keyof typeof PLANS] : PLANS.starter;
-  const base = `/app/${tenantSlug}`;
-
-  const quickActions: QuickAction[] = [];
-  if (actor.modules.includes("pos") && can(actor, "sales.finalize")) {
-    quickActions.push({
-      href: `${base}/pos`,
-      label: "New counter sale",
-      icon: "store",
-      description: "Fast barcode & cash/UPI billing",
-    });
-  }
-  if (actor.modules.includes("invoices") && can(actor, "sales.draft.create")) {
-    quickActions.push({
-      href: `${base}/invoices/new`,
-      label: "New invoice draft",
-      icon: "receipt",
-      description: "B2B or credit invoice",
-    });
-  }
-  if (can(actor, "catalog.write")) {
-    quickActions.push({
-      href: `${base}/catalog/new`,
-      label: "Add product or service",
-      icon: "boxes",
-      description: "Quick or advanced item setup",
-    });
-  }
-  if (can(actor, "customers.write")) {
-    quickActions.push({
-      href: `${base}/customers`,
-      label: "Add customer",
-      icon: "users",
-      description: "Manage party & credit terms",
-    });
-  }
 
   return (
     <AppShell
@@ -98,7 +62,6 @@ export default async function TenantLayout({
       branches={branchRows}
       businessDate={actor.businessDate}
       nav={navFor(actor, tenantSlug)}
-      quickActions={quickActions}
     >
       {children}
     </AppShell>

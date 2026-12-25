@@ -118,7 +118,6 @@ export default function PosClient({
   const [success, setSuccess] = useState<FinalizeResult | null>(null);
   const [heldCarts, setHeldCarts] = useState<HeldCart[]>(initialHeld);
   const [showHeld, setShowHeld] = useState(false);
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [showClose, setShowClose] = useState(false);
   const [countedCash, setCountedCash] = useState("");
   const [closeNotes, setCloseNotes] = useState("");
@@ -565,52 +564,28 @@ export default function PosClient({
         {/* ----------------------------------------------------------- catalogue */}
         <section aria-label="Catalogue">
           <div className="card p-4">
-            <div className="flex items-center gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-xl border border-[var(--ub-line)] bg-[var(--ub-surface)] px-3 py-2 focus-within:border-[var(--ub-accent)]">
-                <Icon name="barcode" className="h-5 w-5 shrink-0 text-ink-faint" />
-                <input
-                  ref={searchRef}
-                  className="min-w-0 flex-1 border-none bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
-                  placeholder="Scan barcode or search item, SKU… (F2)"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addFromSearch();
-                    }
-                  }}
-                  aria-label="Search or scan items"
-                  autoComplete="off"
-                />
-                {search ? (
-                  <button type="button" className="rounded-lg p-1 text-ink-faint hover:text-ink" onClick={() => setSearch("")} aria-label="Clear search">
-                    <Icon name="close" className="h-4 w-4" />
-                  </button>
-                ) : null}
-              </div>
-              <div className="flex shrink-0 items-center rounded-xl border border-[var(--ub-line)] bg-[var(--ub-surface-2)] p-0.5" role="group" aria-label="Catalogue layout">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("grid")}
-                  aria-pressed={viewMode === "grid"}
-                  title="Grid view"
-                  aria-label="Grid view"
-                  className={`rounded-lg p-1.5 transition ${viewMode === "grid" ? "bg-[var(--ub-surface)] text-ink shadow-xs" : "text-ink-faint hover:text-ink"}`}
-                >
-                  <Icon name="grid" className="h-4 w-4" />
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--color-line)] bg-white px-3 py-2 focus-within:border-[var(--color-forest)]">
+              <Icon name="barcode" className="h-5 w-5 shrink-0 text-ink-faint" />
+              <input
+                ref={searchRef}
+                className="min-w-0 flex-1 border-none bg-transparent text-sm outline-none placeholder:text-[#9aa39c]"
+                placeholder="Scan barcode or search item, SKU… (F2)"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addFromSearch();
+                  }
+                }}
+                aria-label="Search or scan items"
+                autoComplete="off"
+              />
+              {search ? (
+                <button type="button" className="rounded-lg p-1 text-ink-faint hover:text-ink" onClick={() => setSearch("")} aria-label="Clear search">
+                  <Icon name="close" className="h-4 w-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("list")}
-                  aria-pressed={viewMode === "list"}
-                  title="List view"
-                  aria-label="List view"
-                  className={`rounded-lg p-1.5 transition ${viewMode === "list" ? "bg-[var(--ub-surface)] text-ink shadow-xs" : "text-ink-faint hover:text-ink"}`}
-                >
-                  <Icon name="list" className="h-4 w-4" />
-                </button>
-              </div>
+              ) : null}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Categories">
               {categories.map((cat) => (
@@ -634,53 +609,6 @@ export default function PosClient({
             <div className="mt-4 rounded-2xl border border-dashed border-[var(--color-line)] bg-white/60 px-6 py-10 text-center">
               <p className="font-display text-xl">Nothing matches “{search}”</p>
               <p className="mt-2 text-sm text-ink-faint">Try a different name or SKU, or add the item to the catalogue first.</p>
-            </div>
-          ) : viewMode === "list" ? (
-            <div className="card mt-4 overflow-hidden">
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Category</th>
-                      <th className="text-right">Stock</th>
-                      <th className="text-right">Price</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tiles.map((v) => {
-                      const available = D(v.available);
-                      const inCart = variantById.get(v.id)?.id ? lines.find((l) => l.variantId === v.id) : undefined;
-                      const disabled = v.trackStock && available.lte(inCart ? D(inCart.quantity) : 0);
-                      const low = v.trackStock && D(v.reorderLevel).gt(0) && available.lte(v.reorderLevel);
-                      return (
-                        <tr key={v.id} className={disabled ? "opacity-55" : ""}>
-                          <td>
-                            <span className="font-semibold text-ink">{v.itemName}{v.variantName && v.variantName !== "Default" ? ` · ${v.variantName}` : ""}</span>
-                            <span className="block text-[0.7rem] text-ink-faint">{v.sku} · {v.taxKind === "gst" ? v.taxName : v.taxKind}</span>
-                          </td>
-                          <td className="text-[0.8rem] text-ink-soft">{v.category}</td>
-                          <td className={`num text-right text-[0.78rem] ${disabled ? "font-semibold text-[var(--ub-danger)]" : low ? "text-[var(--color-amber)]" : "text-ink-faint"}`}>
-                            {!v.trackStock ? "—" : `${qtyText(available)} ${v.unitCode}`}
-                          </td>
-                          <td className="num text-right font-semibold text-ink">{fmt(v.salePrice)}</td>
-                          <td className="text-right">
-                            <button
-                              type="button"
-                              onClick={() => addVariant(v)}
-                              disabled={disabled}
-                              className="btn btn-outline btn-sm"
-                            >
-                              {inCart ? `+1 (${formatQty(inCart.quantity)})` : "+ Add"}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
             </div>
           ) : (
             <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-4">
