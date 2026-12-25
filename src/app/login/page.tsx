@@ -12,7 +12,7 @@ export default async function LoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await getSessionUser();
-  if (user) redirect("/select-business");
+  if (user) redirect(user.isPlatformAdmin ? "/platform" : "/select-business");
   const params = await searchParams;
   const nextParam = typeof params.next === "string" && params.next.startsWith("/") ? params.next : undefined;
   const showDemo = process.env.UB_DEMO_MODE !== "0";

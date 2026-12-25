@@ -39,13 +39,16 @@ export default async function InventoryPage({ params }: { params: Promise<{ tena
   }
 
   const showCost = can(actor, "catalog.cost.read");
-  const costCols = showCost
-    ? sql`b.avg_cost::text as avg_cost, (b.quantity * b.avg_cost)::text as value, m.unit_cost::text as movement_unit_cost, m.value::text as movement_value,`
-    : sql`null::text as avg_cost, null::text as value, null::text as movement_unit_cost, null::text as movement_value,`;
+  const balCostCols = showCost
+    ? sql`b.avg_cost::text as avg_cost, (b.quantity * b.avg_cost)::text as value,`
+    : sql`null::text as avg_cost, null::text as value,`;
+  const movCostCols = showCost
+    ? sql`m.unit_cost::text as movement_unit_cost, m.value::text as movement_value,`
+    : sql`null::text as movement_unit_cost, null::text as movement_value,`;
 
   const balRes = await db.execute(sql`
     select b.variant_id, i.name as item_name, v.sku, i.unit_code, b.quantity::text as on_hand, b.reserved::text as reserved,
-           (b.quantity - b.reserved)::text as available, v.reorder_level::text as reorder_level, ${costCols}
+           (b.quantity - b.reserved)::text as available, v.reorder_level::text as reorder_level, ${balCostCols}
            i.status as item_status, v.status as variant_status
     from stock_balances b
     join variants v on v.id = b.variant_id and v.tenant_id = b.tenant_id
@@ -59,7 +62,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ tena
   }[];
 
   const movRes = await db.execute(sql`
-    select m.created_at, m.movement_type, m.quantity::text as quantity, m.reference, ${costCols}
+    select m.created_at, m.movement_type, m.quantity::text as quantity, m.reference, ${movCostCols}
            i.name as item_name, v.sku, i.unit_code, u.name as created_by_name
     from stock_movements m
     join variants v on v.id = m.variant_id

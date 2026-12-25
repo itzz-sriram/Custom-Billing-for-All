@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { getSessionUser } from "@/lib/server/auth";
 import { platformMetrics } from "@/lib/services/tenancy";
 import { Stat, Notice, Chip } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import SignOutButton from "@/components/SignOutButton";
 import TenantStatusControl from "@/components/platform/TenantStatusControl";
 import { formatDateTime } from "@/lib/dates";
@@ -100,6 +101,9 @@ export default async function PlatformPage() {
               <h2 className="font-display text-xl text-ink">Tenants</h2>
               <p className="mt-0.5 text-[0.78rem] text-ink-faint">Aggregate usage and lifecycle. No document drill-down by design.</p>
             </div>
+            <Link href="/onboarding" className="btn btn-primary btn-sm">
+              <Icon name="plus" className="h-4 w-4" /> Set up another business
+            </Link>
           </div>
           <div className="table-wrap">
             <table className="table">

@@ -7,6 +7,7 @@ import { can } from "@/lib/actor";
 import { PageHeader, Stat, Notice, Chip } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import PeriodControls from "@/components/finance/PeriodControls";
+import FinanceViewSwitch from "@/components/finance/FinanceViewSwitch";
 import { D, formatMoney } from "@/lib/money";
 import { fiscalYearFor, formatDate, formatDateTime } from "@/lib/dates";
 
@@ -134,7 +135,65 @@ export default async function FinancePage({ params }: { params: Promise<{ tenant
         <Stat tone="lime" label="Net profit (management)" value={fmt(netProfit)} hint="Before any year-end adjustments or taxes on profit." />
       </div>
 
-      <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+      <FinanceViewSwitch
+        defaultView={actor.roleCode === "accountant" ? "advanced" : "simple"}
+        simpleContent={
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="card p-5">
+              <h2 className="font-display text-xl text-ink">Profit &amp; loss breakdown</h2>
+              <p className="mt-1 text-[0.78rem] text-ink-faint">
+                Plain-language summary for {formatDate(fy.start)} – {formatDate(asOf)}.
+              </p>
+              <dl className="mt-4 space-y-2.5 text-sm">
+                <div className="flex justify-between gap-3 border-b border-[var(--ub-line-subtle)] pb-2">
+                  <dt className="text-ink-soft">Sales income (net of returns &amp; GST)</dt>
+                  <dd className="num font-semibold text-ink">{fmt(revenue)}</dd>
+                </div>
+                <div className="flex justify-between gap-3 border-b border-[var(--ub-line-subtle)] pb-2">
+                  <dt className="text-ink-soft">Cost of stock sold</dt>
+                  <dd className="num font-medium text-ink">− {fmt(cogs)}</dd>
+                </div>
+                <div className="flex justify-between gap-3 border-b border-[var(--ub-line-subtle)] pb-2">
+                  <dt className="font-semibold text-ink">Gross profit</dt>
+                  <dd className="num font-semibold text-ink">{fmt(grossProfit)}</dd>
+                </div>
+                <div className="flex justify-between gap-3 border-b border-[var(--ub-line-subtle)] pb-2">
+                  <dt className="text-ink-soft">Stock adjustments &amp; write-offs</dt>
+                  <dd className="num font-medium text-ink">− {fmt(otherExpenses)}</dd>
+                </div>
+                <div className="flex justify-between gap-3 pt-1">
+                  <dt className="font-semibold text-ink">Estimated net profit</dt>
+                  <dd className="num text-base font-bold text-[var(--ub-accent)]">{fmt(netProfit)}</dd>
+                </div>
+              </dl>
+            </section>
+            <section className="card p-5">
+              <h2 className="font-display text-xl text-ink">Ledger health</h2>
+              <p className="mt-1 text-[0.78rem] text-ink-faint">
+                Every invoice, receipt, refund and bill automatically writes a balanced entry behind the scenes.
+              </p>
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between rounded-xl border border-[var(--ub-line)] bg-[var(--ub-surface-2)] p-3.5">
+                  <span className="text-sm font-medium text-ink">Books status</span>
+                  <Chip tone={totalDebit.minus(totalCredit).abs().lt("0.005") ? "green" : "red"}>
+                    {totalDebit.minus(totalCredit).abs().lt("0.005") ? "Balanced" : "Needs review"}
+                  </Chip>
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-[var(--ub-line)] bg-[var(--ub-surface-2)] p-3.5">
+                  <span className="text-sm font-medium text-ink">Open accounting periods</span>
+                  <span className="chip chip-grey">{periods.filter((p) => p.status !== "closed").length} open</span>
+                </div>
+                <div className="flex items-center justify-between rounded-xl border border-[var(--ub-line)] bg-[var(--ub-surface-2)] p-3.5">
+                  <span className="text-sm font-medium text-ink">Total debits = credits</span>
+                  <span className="num text-sm font-semibold text-ink">{fmt(totalDebit)}</span>
+                </div>
+              </div>
+              <p className="hint mt-4">Switch to <strong>Advanced accounting</strong> above to inspect the trial balance, close periods, or drill into journal entries.</p>
+            </section>
+          </div>
+        }
+        advancedContent={
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5">
             <div>
@@ -262,6 +321,8 @@ export default async function FinancePage({ params }: { params: Promise<{ tenant
           )}
         </div>
       </div>
+        }
+      />
     </div>
   );
 }
