@@ -1,0 +1,56 @@
+name: Verify
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/super-admin-tenant-settings]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ub_test
+          POSTGRES_PASSWORD: ub_test_password
+          POSTGRES_DB: universal_billing_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://ub_test:ub_test_password@127.0.0.1:5432/universal_billing_test
+      TEST_DATABASE_URL: postgresql://ub_test:ub_test_password@127.0.0.1:5432/universal_billing_test
+      UB_DISPOSABLE_TEST_DB: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+      - run: npx drizzle-kit push --force
+      - run: npx tsx scripts/db-integrity.ts
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npx tsx scripts/verify.ts
+      - run: npx tsx scripts/verify-platform-settings.ts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

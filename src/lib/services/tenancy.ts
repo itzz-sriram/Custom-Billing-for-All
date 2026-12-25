@@ -396,6 +396,7 @@ export interface BusinessSettingsInput {
   invoiceRounding?: "none" | "nearest";
   discountApprovalPercent?: string;
   invoiceSeries?: string;
+  defaultInvoiceNotes?: string | null;
 }
 
 export async function updateBusinessSettings(actor: Actor, input: BusinessSettingsInput): Promise<void> {
@@ -448,6 +449,8 @@ export async function updateBusinessSettings(actor: Actor, input: BusinessSettin
       invoiceRounding: input.invoiceRounding ?? tenant.invoiceRounding,
       discountApprovalPercent: input.discountApprovalPercent ?? tenant.discountApprovalPercent,
       invoiceSeries: input.invoiceSeries ?? tenant.invoiceSeries,
+      defaultInvoiceNotes:
+        input.defaultInvoiceNotes !== undefined ? input.defaultInvoiceNotes?.trim() || null : tenant.defaultInvoiceNotes,
     };
     (Object.keys(next) as (keyof typeof next)[]).forEach((key) => {
       if (String(next[key]) !== String(tenant[key])) changes.push(key);
@@ -456,7 +459,7 @@ export async function updateBusinessSettings(actor: Actor, input: BusinessSettin
 
     await tx
       .update(tenants)
-      .set({ ...next, updatedAt: new Date() })
+      .set({ ...next, settingsVersion: tenant.settingsVersion + 1, updatedAt: new Date() })
       .where(eq(tenants.id, actor.tenantId));
     await writeAudit(tx, {
       tenantId: actor.tenantId,

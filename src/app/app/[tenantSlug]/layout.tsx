@@ -7,6 +7,7 @@ import { branches, memberships, roles, tenants } from "@/db/schema";
 import { getActor } from "@/lib/server/context";
 import { navFor, quickCreateFor } from "@/lib/nav";
 import { PLANS } from "@/lib/features";
+import { getTenantAppearance } from "@/lib/services/appearance";
 import AppShell from "@/components/AppShell";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export default async function TenantLayout({
   }
 
   const actor = result.actor;
-  const [branchRows, memberRows] = await Promise.all([
+  const [branchRows, memberRows, appearance] = await Promise.all([
     db
       .select({ id: branches.id, name: branches.name })
       .from(branches)
@@ -60,28 +61,33 @@ export default async function TenantLayout({
       .innerJoin(roles, eq(roles.id, memberships.roleId))
       .where(and(eq(memberships.userId, actor.userId), eq(memberships.status, "active")))
       .orderBy(asc(tenants.name)),
+    getTenantAppearance(actor.tenantId),
   ]);
 
   const plan = actor.planCode in PLANS ? PLANS[actor.planCode as keyof typeof PLANS] : PLANS.starter;
 
   return (
-    <AppShell
-      tenant={{
-        name: actor.tenantName,
-        slug: actor.tenantSlug,
-        planName: plan.name,
-        roleName: actor.roleName,
-        template: actor.template,
-      }}
-      user={{ name: actor.userName, email: actor.userEmail }}
-      branch={{ id: actor.branchId, name: actor.branchName }}
-      branches={branchRows}
-      businesses={memberRows}
-      businessDate={actor.businessDate}
-      nav={navFor(actor, tenantSlug)}
-      quickCreate={quickCreateFor(actor, tenantSlug)}
-    >
-      {children}
-    </AppShell>
+    <div data-accent={appearance.primaryColor} data-density={appearance.density} className="contents">
+      <AppShell
+        tenant={{
+          name: appearance.brandName || actor.tenantName,
+          slug: actor.tenantSlug,
+          planName: plan.name,
+          roleName: actor.roleName,
+          template: actor.template,
+          logoDataUrl: appearance.logoDataUrl,
+          defaultSidebarCollapsed: appearance.sidebarCollapsed,
+        }}
+        user={{ name: actor.userName, email: actor.userEmail }}
+        branch={{ id: actor.branchId, name: actor.branchName }}
+        branches={branchRows}
+        businesses={memberRows}
+        businessDate={actor.businessDate}
+        nav={navFor(actor, tenantSlug)}
+        quickCreate={quickCreateFor(actor, tenantSlug)}
+      >
+        {children}
+      </AppShell>
+    </div>
   );
 }

@@ -18,6 +18,7 @@ export default function NewInvoiceForm({
   defaultDate,
   sellerState,
   pricesIncludeTax,
+  defaultNotes = "",
 }: {
   slug: string;
   customers: DraftCustomer[];
@@ -25,6 +26,7 @@ export default function NewInvoiceForm({
   defaultDate: string;
   sellerState: string;
   pricesIncludeTax: boolean;
+  defaultNotes?: string;
 }) {
   const router = useRouter();
   const [customerId, setCustomerId] = useState(customers[0]?.id ?? "");
@@ -35,7 +37,7 @@ export default function NewInvoiceForm({
   const [discountKind, setDiscountKind] = useState<"none" | "percent" | "amount">("none");
   const [discountValue, setDiscountValue] = useState("");
   const [discountReason, setDiscountReason] = useState("");
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(defaultNotes);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

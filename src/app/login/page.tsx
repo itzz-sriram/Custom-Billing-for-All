@@ -22,7 +22,7 @@ export default async function LoginPage({
       subtitle="Sign in to your billing workspace. Sessions are server-side and expire automatically; every action is re-authorised on the server."
       aside={
         <div className="space-y-4">
-          <div className="card bg-[var(--color-forest)] p-6 text-white">
+          <div className="rounded-[1.05rem] border border-transparent bg-[var(--primary)] p-6 text-white shadow-[var(--shadow-card)]">
             <p className="text-[0.68rem] font-bold uppercase tracking-[0.16em] text-white/50">Why totals can be trusted</p>
             <ul className="mt-4 space-y-3 text-sm leading-relaxed text-white/80">
               <li className="flex gap-2.5"><span className="text-[var(--color-lime)]">01</span> Prices and GST are calculated on the server, never in the browser.</li>

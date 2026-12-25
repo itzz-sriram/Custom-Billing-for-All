@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invoiceLines, invoiceTaxLines, invoices } from "@/db/schema";
 import { requirePageActor } from "@/lib/server/context";
+import { getTenantAppearance } from "@/lib/services/appearance";
 import { can } from "@/lib/actor";
 import { isUuid } from "@/lib/ids";
 import { D, formatMoney, amountInWords, formatQty, pctText } from "@/lib/money";
@@ -132,6 +133,8 @@ export default async function InvoiceDetailPage({
     : { rows: [] };
   const timeline = timelineRes.rows as { action: string; summary: string; actor_name: string; created_at: string }[];
 
+  const appearance = await getTenantAppearance(tenantId);
+
   const seller = (invoice.sellerSnapshot ?? {}) as SellerSnap;
   const customer = (invoice.customerSnapshot ?? {}) as CustomerSnap;
   const isDraft = invoice.status === "draft";
@@ -167,13 +170,31 @@ export default async function InvoiceDetailPage({
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
-          <article id="print-doc" className="doc print-doc mx-auto w-full max-w-[840px] p-6 sm:p-8">
+          <article
+            id="print-doc"
+            className={`doc print-doc mx-auto w-full ${appearance.invoiceTemplate === "compact" ? "max-w-[740px] p-5 text-[0.92em]" : "max-w-[840px] p-6 sm:p-8"}`}
+          >
             <PrintControls tenantSlug={tenantSlug} invoiceId={invoice.id} issued={!isDraft} />
 
             <header className="flex flex-col justify-between gap-5 sm:flex-row">
               <div className="min-w-0">
-                <p className="doc-title text-2xl leading-tight text-[#111]">{seller.name ?? actor.tenantName}</p>
-                {seller.tradeName && seller.tradeName !== seller.name ? <p className="text-[0.8rem] text-[#444]">{seller.tradeName}</p> : null}
+                <div className="flex items-start gap-3">
+                  {appearance.logoDataUrl && appearance.showLogoOnInvoice ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={appearance.logoDataUrl}
+                      alt={seller.name ?? actor.tenantName}
+                      className="h-12 w-12 shrink-0 rounded-lg border border-[#e2dcd0] object-cover"
+                    />
+                  ) : null}
+                  <div className="min-w-0">
+                    <p className="doc-title text-2xl leading-tight text-[#111]">{seller.name ?? appearance.brandName ?? actor.tenantName}</p>
+                    {appearance.receiptHeader ? (
+                      <p className="mt-0.5 text-[0.74rem] text-[#555]">{appearance.receiptHeader}</p>
+                    ) : null}
+                    {seller.tradeName && seller.tradeName !== seller.name ? <p className="text-[0.8rem] text-[#444]">{seller.tradeName}</p> : null}
+                  </div>
+                </div>
                 <p className="mt-2 text-[0.8rem] leading-relaxed text-[#444]">
                   {[seller.addressLine, seller.city, seller.pincode].filter(Boolean).join(", ") || "Address not recorded"}
                 </p>
@@ -278,7 +299,10 @@ export default async function InvoiceDetailPage({
                 <p className="mt-1 text-[#111]">{amountInWords(invoice.grandTotal, invoice.currency)}</p>
                 <div className="no-thermal mt-4">
                   <p className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[#666]">Notes &amp; terms</p>
-                  <p className="mt-1">{invoice.notes?.trim() || "Goods once billed are covered by the returns policy of this business. Please quote the invoice number for any query."}</p>
+                  <p className="mt-1">
+                    {invoice.notes?.trim() ||
+                      "Goods once billed are covered by the returns policy of this business. Please quote the invoice number for any query."}
+                  </p>
                   <p className="mt-2 text-[0.72rem] text-[#666]">
                     {seller.taxReason ?? "GST treatment follows the seller registration and place of supply recorded on this document."}
                   </p>
@@ -348,10 +372,13 @@ export default async function InvoiceDetailPage({
             ) : null}
 
             <div className="mt-8 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-              <p className="no-thermal max-w-md text-[0.68rem] leading-relaxed text-[#777]">
-                Computer-generated document. No physical signature is required. This is a snapshot: later price or tax
-                changes never alter it. Powered by Universal Billing.
-              </p>
+              <div className="max-w-md space-y-1 text-[0.68rem] leading-relaxed text-[#777]">
+                {appearance.receiptFooter ? <p className="font-medium text-[#333]">{appearance.receiptFooter}</p> : null}
+                <p className="no-thermal">
+                  Computer-generated document. No physical signature is required. This is a snapshot: later price or tax
+                  changes never alter it. Powered by Universal Billing.
+                </p>
+              </div>
               <div className="text-right text-[0.76rem] text-[#444]">
                 <p className="mb-8">For {seller.name ?? actor.tenantName}</p>
                 <p className="rule-dotted h-px w-44 opacity-60 sm:ml-auto" />

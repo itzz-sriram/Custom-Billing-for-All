@@ -18,6 +18,7 @@ const schema = z.object({
   invoiceRounding: z.enum(["none", "nearest"]).optional(),
   discountApprovalPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).optional(),
   invoiceSeries: z.string().regex(/^[A-Z0-9]{2,6}$/).optional(),
+  defaultInvoiceNotes: z.string().trim().max(500).nullable().optional(),
 });
 
 export async function PATCH(req: NextRequest) {

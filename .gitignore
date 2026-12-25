@@ -12,6 +12,11 @@
 .env
 .env.*
 !.env.example
+!.env.test.example
+
+# Playwright artifacts
+/playwright-report/
+/test-results/
 
 # Backups & logs
 *.bak

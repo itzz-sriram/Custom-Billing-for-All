@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { sql } from "drizzle-orm";
 import {
   pgTable,
@@ -102,6 +101,8 @@ export const tenants = pgTable(
     suspendedAt: ts("suspended_at"),
     ownerUserId: uuid("owner_user_id").references(() => users.id),
     onboardingComplete: boolean("onboarding_complete").notNull().default(false),
+    defaultInvoiceNotes: text("default_invoice_notes"),
+    settingsVersion: integer("settings_version").notNull().default(1),
     clientRequestId: text("client_request_id"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -185,6 +186,68 @@ export const tenantModules = pgTable(
     updatedBy: uuid("updated_by").references(() => users.id),
   },
   (t) => [uniqueIndex("tenant_modules_uq").on(t.tenantId, t.moduleCode)],
+);
+
+export const tenantAppearance = pgTable(
+  "tenant_appearance",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    brandName: text("brand_name"),
+    primaryColor: text("primary_color").notNull().default("forest"),
+    secondaryColor: text("secondary_color").notNull().default("#d9f27a"),
+    theme: text("theme").notNull().default("light"),
+    density: text("density").notNull().default("comfortable"),
+    sidebarCollapsed: boolean("sidebar_collapsed").notNull().default(false),
+    productView: text("product_view").notNull().default("grid"),
+    defaultLandingPage: text("default_landing_page").notNull().default("dashboard"),
+    invoiceTemplate: text("invoice_template").notNull().default("standard"),
+    receiptTemplate: text("receipt_template").notNull().default("thermal_80mm"),
+    receiptHeader: text("receipt_header"),
+    receiptFooter: text("receipt_footer"),
+    showLogoOnInvoice: boolean("show_logo_on_invoice").notNull().default(true),
+    showLogoOnReceipt: boolean("show_logo_on_receipt").notNull().default(true),
+    logoDataUrl: text("logo_data_url"),
+    version: integer("version").notNull().default(1),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: uuid("updated_by").references(() => users.id),
+  },
+  (t) => [
+    uniqueIndex("tenant_appearance_tenant_uq").on(t.tenantId),
+    check("tenant_appearance_theme_ck", sql`theme in ('light','dark','system')`),
+    check("tenant_appearance_density_ck", sql`density in ('comfortable','compact')`),
+    check("tenant_appearance_color_ck", sql`primary_color in ('forest','indigo','ocean','slate')`),
+  ],
+);
+
+export const staffInvitations = pgTable(
+  "staff_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id),
+    tokenHash: text("token_hash").notNull(),
+    status: text("status").notNull().default("pending"),
+    expiresAt: ts("expires_at").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    acceptedBy: uuid("accepted_by").references(() => users.id),
+    acceptedAt: ts("accepted_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("staff_invitations_token_uq").on(t.tokenHash),
+    index("staff_invitations_tenant_idx").on(t.tenantId, t.status),
+    check("staff_invitations_status_ck", sql`status in ('pending','accepted','cancelled')`),
+  ],
 );
 
 export const branches = pgTable(

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { customers } from "@/db/schema";
+import { customers, tenants } from "@/db/schema";
 import { requirePageActor } from "@/lib/server/context";
 import { can } from "@/lib/actor";
 import { PageHeader, Notice } from "@/components/ui";
@@ -63,6 +63,11 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ ten
     trackStock: r.track_stock,
     type: r.type,
   }));
+  const [tenantRow] = await db
+    .select({ defaultInvoiceNotes: tenants.defaultInvoiceNotes })
+    .from(tenants)
+    .where(eq(tenants.id, actor.tenantId))
+    .limit(1);
   const customerList: DraftCustomer[] = customerRows;
 
   return (
@@ -90,6 +95,7 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ ten
         defaultDate={actor.businessDate}
         sellerState={actor.branchStateCode}
         pricesIncludeTax={actor.pricesIncludeTax}
+        defaultNotes={tenantRow?.defaultInvoiceNotes ?? ""}
       />
     </div>
   );

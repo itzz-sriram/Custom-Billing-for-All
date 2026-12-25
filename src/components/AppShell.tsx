@@ -17,7 +17,15 @@ type SearchHit = {
 };
 
 type Props = {
-  tenant: { name: string; slug: string; planName: string; roleName: string; template?: string };
+  tenant: {
+    name: string;
+    slug: string;
+    planName: string;
+    roleName: string;
+    template?: string;
+    logoDataUrl?: string | null;
+    defaultSidebarCollapsed?: boolean;
+  };
   user: { name: string; email: string };
   branch: { id: string; name: string };
   branches: { id: string; name: string }[];
@@ -46,7 +54,7 @@ export default function AppShell({
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [drawer, setDrawer] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(Boolean(tenant.defaultSidebarCollapsed));
   const [online, setOnline] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +73,10 @@ export default function AppShell({
   useEffect(() => {
     const id = window.setTimeout(() => {
       try {
-        setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
+        const storedCollapse = localStorage.getItem(COLLAPSE_KEY);
+        if (storedCollapse === "1" || storedCollapse === "0") {
+          setCollapsed(storedCollapse === "1");
+        }
         const raw = localStorage.getItem(`${FAV_PREFIX}${tenant.slug}`);
         if (raw) {
           const parsed = JSON.parse(raw);
@@ -256,9 +267,18 @@ export default function AppShell({
             className={`flex min-w-0 items-center ${mini ? "" : "gap-2.5"}`}
             title={tenant.name}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--accent)] font-display text-sm font-bold text-[var(--accent-ink)]">
-              {initials || "UB"}
-            </span>
+            {tenant.logoDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={tenant.logoDataUrl}
+                alt={tenant.name}
+                className="h-9 w-9 shrink-0 rounded-xl bg-white object-cover"
+              />
+            ) : (
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--accent)] font-display text-sm font-bold text-[var(--accent-ink)]">
+                {initials || "UB"}
+              </span>
+            )}
             {!mini ? (
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold text-white">{tenant.name}</span>
