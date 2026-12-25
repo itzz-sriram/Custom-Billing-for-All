@@ -73,11 +73,11 @@ export default async function ReportsPage({
   const days = dayRes.rows as { day: string; bills: number; net: string; tax: string; gross: string }[];
 
   const itemRes = await db.execute(sql`
-    select il.sku, il.item_name, i.unit_code, sum(il.quantity)::text as qty, sum(il.taxable_amount)::text as taxable,
+    select il.sku, il.item_name, il.unit_code, sum(il.quantity)::text as qty, sum(il.taxable_amount)::text as taxable,
            sum(il.tax_amount)::text as tax, sum(il.line_total)::text as total, count(distinct i.id)::int as bills
     from invoice_lines il join invoices i on i.id = il.invoice_id and i.tenant_id = il.tenant_id
     where i.tenant_id = ${tenantId} and i.branch_id = ${branchId} and i.status = 'issued' and i.invoice_date between ${from}::date and ${to}::date
-    group by il.sku, il.item_name, i.unit_code
+    group by il.sku, il.item_name, il.unit_code
     order by sum(il.line_total) desc limit 8
   `);
   const items = itemRes.rows as { sku: string; item_name: string; unit_code: string; qty: string; taxable: string; tax: string; total: string; bills: number }[];
