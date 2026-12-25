@@ -4,8 +4,19 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiRequest, errorMessage } from "@/lib/client";
 import { UNITS } from "@/lib/units";
+import { Icon } from "@/components/icons";
 
 type TaxClass = { id: string; name: string; kind: string; rate: string };
+
+function generateSku(name: string): string {
+  const prefix = name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 12);
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${prefix || "ITEM"}-${rand}`;
+}
 
 export default function NewItemForm({
   slug,
@@ -22,6 +33,7 @@ export default function NewItemForm({
 }) {
   const router = useRouter();
   const defaultTax = taxClasses.find((t) => t.kind === "gst" && t.rate === "5") ?? taxClasses[0];
+  const [mode, setMode] = useState<"quick" | "advanced">("quick");
   const [type, setType] = useState<"product" | "service">("product");
   const [name, setName] = useState("");
   const [categoryName, setCategoryName] = useState("General");
@@ -45,6 +57,15 @@ export default function NewItemForm({
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    if (!name.trim()) {
+      setError("Please enter a product or service name.");
+      return;
+    }
+    if (!salePrice.trim()) {
+      setError("Please enter a selling price.");
+      return;
+    }
+    const finalSku = sku.trim() ? sku.trim().toUpperCase() : generateSku(name);
     setBusy(true);
     try {
       await apiRequest("/api/v1/catalog/items", {
@@ -55,7 +76,7 @@ export default function NewItemForm({
           name: name.trim(),
           categoryName: categoryName.trim() || "General",
           unitCode,
-          sku: sku.trim(),
+          sku: finalSku,
           barcode: barcode.trim() || null,
           salePrice: salePrice.trim(),
           purchaseCost: canCost && purchaseCost.trim() ? purchaseCost.trim() : undefined,
@@ -78,6 +99,33 @@ export default function NewItemForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]" noValidate>
       <div className="space-y-5">
+        {/* Mode Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2">
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMode("quick")}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                mode === "quick" ? "bg-[var(--surface)] text-ink shadow-sm" : "text-ink-faint hover:text-ink"
+              }`}
+            >
+              Quick creation
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("advanced")}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                mode === "advanced" ? "bg-[var(--surface)] text-ink shadow-sm" : "text-ink-faint hover:text-ink"
+              }`}
+            >
+              Advanced options
+            </button>
+          </div>
+          <span className="px-2 text-xs text-ink-faint">
+            {mode === "quick" ? "Only essential fields · SKU auto-generated if blank" : "Includes barcode, cost, opening stock & reorder level"}
+          </span>
+        </div>
+
         <section className="card p-5">
           <h2 className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">What are you selling?</h2>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -87,7 +135,11 @@ export default function NewItemForm({
                 type="button"
                 onClick={() => setType(option)}
                 aria-pressed={type === option}
-                className={`rounded-full px-4 py-1.5 text-[0.82rem] font-semibold transition ${type === option ? "bg-[var(--color-forest)] text-white" : "border border-[var(--color-line)] bg-white text-ink-soft hover:border-[#c9c0af]"}`}
+                className={`rounded-full px-4 py-1.5 text-[0.82rem] font-semibold transition ${
+                  type === option
+                    ? "bg-[var(--primary)] text-white"
+                    : "border border-[var(--border)] bg-[var(--surface)] text-ink-soft hover:border-[var(--border-strong)]"
+                }`}
               >
                 {option === "product" ? "Product (goods)" : "Service"}
               </button>
@@ -95,47 +147,35 @@ export default function NewItemForm({
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="label" htmlFor="item-name">Item name</label>
-              <input id="item-name" className="field" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sona Masoori Rice" maxLength={120} />
+              <label className="label" htmlFor="item-name">
+                {type === "service" ? "Service name *" : "Product name *"}
+              </label>
+              <input
+                id="item-name"
+                className="field"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={type === "service" ? "e.g. AC Repair Visit" : "e.g. Sona Masoori Rice"}
+                maxLength={120}
+              />
             </div>
             <div>
               <label className="label" htmlFor="item-category">Category</label>
               <input id="item-category" className="field" value={categoryName} onChange={(e) => setCategoryName(e.target.value)} placeholder="General" maxLength={60} />
-              <p className="hint mt-1.5">New category names are created automatically; the POS groups tiles by category.</p>
             </div>
             <div>
               <label className="label" htmlFor="item-unit">Selling unit</label>
               <select id="item-unit" className="field" value={unitCode} onChange={(e) => setUnitCode(e.target.value)}>
                 {UNITS.map((u) => (
-                  <option key={u.code} value={u.code}>{u.name} ({u.code}){u.fractional ? " · decimals allowed" : ""}</option>
+                  <option key={u.code} value={u.code}>{u.name} ({u.code}){u.fractional ? " · decimals" : ""}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="label" htmlFor="item-sku">SKU</label>
-              <input id="item-sku" className="field mono uppercase" required value={sku} onChange={(e) => setSku(e.target.value.toUpperCase())} placeholder="e.g. RICE-SM-1" maxLength={39} />
-              <p className="hint mt-1.5">Unique across this business. A–Z, 0–9, . _ - /</p>
-            </div>
-            <div>
-              <label className="label" htmlFor="item-barcode">Barcode (optional)</label>
-              <input id="item-barcode" className="field mono" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="EAN / UPC digits" maxLength={48} />
-            </div>
-          </div>
-        </section>
-
-        <section className="card p-5">
-          <h2 className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">Price &amp; tax</h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="label" htmlFor="item-price">Selling price</label>
+              <label className="label" htmlFor="item-price">Selling price *</label>
               <input id="item-price" className="field mono" required inputMode="decimal" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} placeholder="0.00" />
             </div>
-            {canCost ? (
-              <div>
-                <label className="label" htmlFor="item-cost">Cost price (optional)</label>
-                <input id="item-cost" className="field mono" inputMode="decimal" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" />
-              </div>
-            ) : null}
             <div>
               <label className="label" htmlFor="item-tax">Tax class</label>
               <select id="item-tax" className="field" value={taxClassId} onChange={(e) => setTaxClassId(e.target.value)}>
@@ -145,80 +185,103 @@ export default function NewItemForm({
               </select>
             </div>
           </div>
-          <p className="hint mt-2">
-            The tax class decides the GST rate and HSN/SAC. Whether tax is added on top or included in the price is a
-            business setting (Settings → Business profile). {canCost ? "" : "Cost price can be set by a user with cost rights."}
-          </p>
         </section>
 
-        {type === "product" ? (
-          <section className="card p-5">
-            <h2 className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">Stock</h2>
-            <label className="mt-3 flex items-start gap-2.5 text-sm text-ink-soft">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--color-forest)]" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} />
-              <span>
-                Track stock for this item
-                <span className="mt-0.5 block text-[0.74rem] leading-snug text-ink-faint">Every sale, return and adjustment becomes an immutable stock movement. Services never track stock.</span>
-              </span>
-            </label>
-            {effectiveTrack ? (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {mode === "advanced" ? (
+          <>
+            <section className="card p-5">
+              <h2 className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">Identifiers &amp; cost</h2>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="label" htmlFor="item-reorder">Reorder level</label>
-                  <input id="item-reorder" className="field mono" inputMode="decimal" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} placeholder="0" />
+                  <div className="flex items-center justify-between">
+                    <label className="label" htmlFor="item-sku">SKU (optional)</label>
+                    <button
+                      type="button"
+                      onClick={() => setSku(generateSku(name))}
+                      className="text-[0.7rem] font-semibold text-[var(--primary)] hover:underline"
+                    >
+                      Auto-generate
+                    </button>
+                  </div>
+                  <input id="item-sku" className="field mono uppercase" value={sku} onChange={(e) => setSku(e.target.value.toUpperCase())} placeholder="Auto-generated if blank" maxLength={39} />
                 </div>
-                {canOpening ? (
-                  <>
-                    <div>
-                      <label className="label" htmlFor="item-open-qty">Opening stock ({unitCode})</label>
-                      <input id="item-open-qty" className="field mono" inputMode="decimal" value={openingQty} onChange={(e) => setOpeningQty(e.target.value)} placeholder={fractional ? "e.g. 12.5" : "e.g. 12"} />
-                    </div>
-                    <div>
-                      <label className="label" htmlFor="item-open-cost">Opening cost per {unitCode}</label>
-                      <input id="item-open-cost" className="field mono" inputMode="decimal" value={openingCost} onChange={(e) => setOpeningCost(e.target.value)} placeholder={canCost ? "defaults to cost price" : "cost rights needed"} />
-                    </div>
-                    <p className="hint sm:col-span-2">
-                      Opening stock for {branchName} posts Dr Inventory / Cr Opening balance equity at this cost in the
-                      server&apos;s current open period, and records an opening movement. Leave both blank to enter stock
-                      later through Inventory → Adjustments.
-                    </p>
-                  </>
-                ) : (
-                  <p className="hint sm:col-span-2">Opening stock needs inventory.adjust; you can add stock later from Inventory if you have that permission.</p>
-                )}
+                <div>
+                  <label className="label" htmlFor="item-barcode">Barcode (optional)</label>
+                  <input id="item-barcode" className="field mono" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="EAN / UPC digits" maxLength={48} />
+                </div>
+                {canCost ? (
+                  <div>
+                    <label className="label" htmlFor="item-cost">Purchase cost (optional)</label>
+                    <input id="item-cost" className="field mono" inputMode="decimal" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" />
+                  </div>
+                ) : null}
+                <div className={canCost ? "" : "sm:col-span-2"}>
+                  <label className="label" htmlFor="item-desc">Internal notes (optional)</label>
+                  <input id="item-desc" className="field" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={400} placeholder="Not printed on invoices" />
+                </div>
               </div>
-            ) : null}
-          </section>
-        ) : null}
+            </section>
 
-        <section className="card p-5">
-          <label className="label" htmlFor="item-desc">Internal description (optional)</label>
-          <textarea id="item-desc" className="field" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={400} placeholder="Not printed on invoices unless you add it later." />
-        </section>
+            {type === "product" ? (
+              <section className="card p-5">
+                <h2 className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">Stock tracking</h2>
+                <label className="mt-3 flex items-start gap-2.5 text-sm text-ink-soft">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--primary)]" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} />
+                  <span>
+                    Track stock for this product
+                    <span className="mt-0.5 block text-[0.74rem] leading-snug text-ink-faint">Every sale, return and adjustment becomes an immutable stock movement.</span>
+                  </span>
+                </label>
+                {effectiveTrack ? (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                    <div>
+                      <label className="label" htmlFor="item-reorder">Reorder level</label>
+                      <input id="item-reorder" className="field mono" inputMode="decimal" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} placeholder="0" />
+                    </div>
+                    {canOpening ? (
+                      <>
+                        <div>
+                          <label className="label" htmlFor="item-open-qty">Opening stock ({unitCode})</label>
+                          <input id="item-open-qty" className="field mono" inputMode="decimal" value={openingQty} onChange={(e) => setOpeningQty(e.target.value)} placeholder={fractional ? "e.g. 12.5" : "e.g. 12"} />
+                        </div>
+                        <div>
+                          <label className="label" htmlFor="item-open-cost">Opening cost / {unitCode}</label>
+                          <input id="item-open-cost" className="field mono" inputMode="decimal" value={openingCost} onChange={(e) => setOpeningCost(e.target.value)} placeholder="0.00" />
+                        </div>
+                        <p className="hint sm:col-span-3">
+                          Opening stock for {branchName} posts immediately to the inventory ledger in the current open fiscal period.
+                        </p>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+          </>
+        ) : null}
 
         {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn btn-primary px-5" disabled={busy}>
-            {busy ? "Creating item…" : "Create item"}
+          <button type="submit" className="btn btn-primary px-6" disabled={busy}>
+            <Icon name="check" className="h-4 w-4" />
+            {busy ? "Creating item…" : `Create ${type}`}
           </button>
-          <span className="hint">SKU and barcode uniqueness, unit rules, opening stock postings and ledger entries are all checked or created by the server in one transaction.</span>
+          <button type="button" onClick={() => router.back()} className="btn btn-outline">
+            Cancel
+          </button>
         </div>
       </div>
 
       <aside className="space-y-4">
         <div className="card p-5">
-          <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">What happens on save</p>
+          <p className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-ink-faint">Summary</p>
           <ul className="mt-3 space-y-2 text-[0.82rem] leading-relaxed text-ink-soft">
-            <li>• An item and its default variant (SKU) are created.</li>
-            <li>• Unit precision is applied: {fractional ? `${unitCode} allows fractional quantities up to 6 decimals.` : `${unitCode} allows whole quantities only.`}</li>
-            <li>• If you entered opening stock, a stock movement and a balanced journal are posted now; otherwise stock starts at zero.</li>
-            <li>• The item appears on the counter immediately for users whose modules include stock.</li>
+            <li>• Mode: <strong>{mode === "quick" ? "Quick creation" : "Advanced"}</strong></li>
+            <li>• Unit: {fractional ? `${unitCode} (decimals allowed)` : `${unitCode} (whole numbers only)`}</li>
+            <li>• SKU: {sku.trim() ? sku.trim().toUpperCase() : "Auto-generated on save"}</li>
+            <li>• Stock: {effectiveTrack ? "Tracked via immutable ledger" : "Not tracked"}</li>
           </ul>
-        </div>
-        <div className="card p-5 text-[0.8rem] leading-relaxed text-ink-soft">
-          <p className="font-semibold text-ink">Variant support</p>
-          <p className="mt-1">Create the item with a default SKU; size/colour or other variants are deliberately limited in this release. Each item currently sells in the single unit you choose here.</p>
         </div>
       </aside>
     </form>
