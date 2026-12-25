@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import PwaRegister from "@/components/PwaRegister";
-import { ThemeProvider } from "@/components/ThemeProvider";
-import { THEME_INIT_SCRIPT } from "@/lib/preferences";
 
 export const metadata: Metadata = {
   title: {
@@ -32,15 +30,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
+    <html lang="en">
       <body className="bg-paper text-ink antialiased">
-        <ThemeProvider>
-          <PwaRegister />
-          {children}
-        </ThemeProvider>
+        <PwaRegister />
+        {children}
       </body>
     </html>
   );
